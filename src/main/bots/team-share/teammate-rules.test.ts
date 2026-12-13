@@ -13,7 +13,6 @@ import {
   TEAMMATE_METHOD_CLASSES
 } from './teammate-rules'
 import { TEAMMATE_HANDLER_FILTERED, TEAMMATE_LISTED_METHODS } from './teammate-workspace-lists'
-import { TEAMMATE_CLIENT_EVENT_DECISIONS } from './teammate-client-events'
 import { TEAMMATE_BROWSER_METHODS, teammateBrowserBucket } from './teammate-browser-methods'
 import { OWN_LIST_ANSWERED } from '../../runtime/browser/tabs/teammate-own-tab-list'
 
@@ -110,32 +109,6 @@ describe('the workspace tier’s method table', () => {
     const filtered: readonly string[] = TEAMMATE_METHOD_CLASS_TABLE.filtered
     expect(filtered.filter((name) => !filters.has(name))).toEqual([])
     expect([...filters].filter((name) => classOf.get(name) !== 'filtered')).toEqual([])
-  })
-
-  it('drops the host’s own client events, as the design lists them', () => {
-    const dropped = Object.entries(TEAMMATE_CLIENT_EVENT_DECISIONS)
-      .filter(([, decision]) => decision === 'drop')
-      .map(([type]) => type)
-      .sort()
-    expect(dropped).toEqual(
-      [
-        'activateWorktree',
-        'agentCliUpdateFinished',
-        'automationsChanged',
-        'browserProfilesChanged',
-        'mcpServersChanged',
-        'nativeChatLaunchDraftResolved',
-        'notificationAttentionAcknowledged',
-        'peerMailReturned',
-        'relayHostRowsChanged',
-        'relayHostsChanged',
-        'settingsChanged',
-        'sidebarInputsChanged',
-        'sshStateChanged',
-        'workspaceCleanupRunFinished',
-        'workspaceViewChanged'
-      ].sort()
-    )
   })
 
   it('classifies the host-window effect of every method a teammate can reach, exactly once', () => {

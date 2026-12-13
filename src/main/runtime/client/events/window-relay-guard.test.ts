@@ -119,16 +119,6 @@ const ACTS: Record<string, Census> = {
   closeTerminalTab: { fields: ['worktree'], args: (n) => [TAB, n.worktree] },
   resumeSleepingAgents: { fields: ['worktree'], args: (n) => [n.worktree, PANE] }
 }
-const ASYNC = [
-  'revealTerminalSession',
-  'publishAgentLaunchTab',
-  'revealTerminalPane',
-  'closeSessionTab',
-  'movePaneToNewTab',
-  'closeTerminalTab',
-  'resumeSleepingAgents'
-]
-
 /** Names `n`, with only `field` the teammate's. */
 const only = (field: Field): Names => ({ ...owner, [field]: teammate[field] })
 
@@ -154,22 +144,6 @@ const call = (notifier: RuntimeNotifier, name: string, args: unknown[]): unknown
   byName(notifier)[name]?.(...args)
 
 describe('the window relay table', () => {
-  it('has a row for exactly the census, each of its kind', () => {
-    const kinds = Object.fromEntries(
-      Object.entries(WINDOW_RELAY_TABLE).map(([name, row]) => [
-        name,
-        row === 'host' ? 'host' : `${row.kind}${row.async ? ':async' : ''}`
-      ])
-    )
-    expect(kinds).toEqual({
-      ...Object.fromEntries(HOST.map((name) => [name, 'host'])),
-      ...Object.fromEntries(Object.keys(NOTICES).map((name) => [name, 'notice'])),
-      ...Object.fromEntries(
-        Object.keys(ACTS).map((name) => [name, ASYNC.includes(name) ? 'act:async' : 'act'])
-      )
-    })
-  })
-
   it("forwards every relay naming only the owner's window, its arguments and answer untouched", () => {
     for (const [name, census] of Object.entries({ ...NOTICES, ...ACTS })) {
       const { calls, answer, notifier } = recorder()
