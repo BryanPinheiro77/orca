@@ -1,6 +1,10 @@
-import { mergePersistedWindowsPath } from '../../pty/environment/windows-environment-path'
+import {
+  mergePersistedWindowsPath,
+  mergePersistedWindowsPathAsync
+} from '../../pty/environment/windows-environment-path'
 import {
   readGuestWindowsDriveMounts,
+  readGuestWindowsDriveMountsAsync,
   withoutWindowsDriveMountDirs
 } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 
@@ -29,5 +33,19 @@ export function buildLocalPreflightEnv(
   const env = stringOnlyProcessEnv(process.env)
   // The running app must merge persisted Windows PATH to see newly installed CLIs.
   mergePersistedWindowsPath(env)
+  return env
+}
+
+export async function buildLocalPreflightEnvAsync(): Promise<Record<string, string> | undefined> {
+  const mounts = await readGuestWindowsDriveMountsAsync()
+  if (process.platform !== 'win32' && mounts.length === 0) {
+    return undefined
+  }
+  const env = stringOnlyProcessEnv(process.env)
+  if (process.platform === 'win32') {
+    await mergePersistedWindowsPathAsync(env)
+  } else {
+    env.PATH = withoutWindowsDriveMountDirs(env.PATH ?? '', mounts)
+  }
   return env
 }

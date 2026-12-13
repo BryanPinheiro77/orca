@@ -13,15 +13,15 @@ import {
   getHookWslContext
 } from '../../../workspace-hooks/hook-runtime-target'
 import { resolveLocalProjectRuntimeForWorktreeId } from '../../../workspaces/execution-host/local-project-runtime-resolution'
-import { resolveGitBashPath } from '../../../pty/shell-startup/git-bash'
+import { resolveGitBashPathAsync } from '../../../pty/shell-startup/git-bash'
 import { scriptDeclaresPosixShell } from '../../../../shared/workspace-setup/setup-script-shebang'
 import { buildWslExecArgs } from '../../../../shared/shell/wsl/wsl-login-shell-command'
 import { toLinuxPath } from '../../../../shared/file-access/wsl-paths'
 import { windowsFsPath } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'
-import { buildLocalPreflightEnv } from '../../../ipc/preflight/preflight-local-env'
+import { buildLocalPreflightEnvAsync } from '../../../ipc/preflight/preflight-local-env'
 import { getWslGuestEnvironment } from '../../../wsl/execution/wsl-guest-environment'
-import { resolveWslExecutablePath } from '../../../wsl/execution/wsl-executable-path'
-import { resolveWslInteropSpawnCwd } from '../../../wsl/execution/wsl-interop-spawn-directory'
+import { resolveWslExecutablePathAsync } from '../../../wsl/execution/wsl-executable-path'
+import { resolveWslInteropSpawnCwdAsync } from '../../../wsl/execution/wsl-interop-spawn-directory'
 import { createWslProcessGroupTermination } from '../../../git/command-runner/process-capture/wsl-process-group-termination'
 import type { PipelineDefinition } from '../../../../shared/pipelines/pipeline-schema'
 
@@ -53,7 +53,7 @@ export async function runPipelineCommand(
       process.platform !== 'win32' || wsl
         ? 'bash'
         : scriptDeclaresPosixShell(stage.run)
-          ? resolveGitBashPath()
+          ? await resolveGitBashPathAsync()
           : null
     const path = join(directory, bash ? 'command.sh' : 'command.cmd')
     await writeFile(
@@ -64,7 +64,7 @@ export async function runPipelineCommand(
     const repo = await runtime.showRepo(`id:${workspace.repoId}`)
     const setupEnv = getSetupEnvVars(repo, workspace.path)
     const env = {
-      ...(buildLocalPreflightEnv() ?? process.env),
+      ...((await buildLocalPreflightEnvAsync()) ?? process.env),
       ...setupEnv,
       ORCA_BACKGROUND_LAUNCH: '1'
     }
@@ -89,13 +89,13 @@ export async function runPipelineCommand(
       : []
     const result = await runProcess(
       {
-        program: wsl ? resolveWslExecutablePath() : (bash ?? path),
+        program: wsl ? await resolveWslExecutablePathAsync() : (bash ?? path),
         args: wsl
           ? buildWslExecArgs(wsl.distro ?? undefined, termination!.wrapGuestArgs(guestArgs))
           : bash
             ? [path]
             : [],
-        cwd: wsl ? resolveWslInteropSpawnCwd() : cwd,
+        cwd: wsl ? await resolveWslInteropSpawnCwdAsync() : cwd,
         env: wsl ? { ...env, WSL_UTF8: '1' } : env,
         timeoutMs: Math.min(stage.timeoutMin * 60_000, 2_147_483_647),
         signal,

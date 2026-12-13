@@ -425,6 +425,9 @@ describe('worker-start --retry-of workspace inheritance', () => {
               ]
             }
           }
+          if (method === 'orchestration.workerShow') {
+            return server.call(method, { ...Object(payload) })
+          }
           const caller = peerCoordinatorCaller(
             server.db.admitPeerRun({
               peerFingerprint: 'fp_home',
