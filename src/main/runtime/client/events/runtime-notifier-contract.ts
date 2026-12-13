@@ -1,3 +1,4 @@
+import type { RuntimeClientEvent } from '../../../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { StartupDraftNotPastedEvent } from '../../../../shared/agent-launch/contracts/startup-draft-not-pasted'
 import type { SleepingMailChange } from '../../../../shared/workspace/lifecycle/sleeping-mail-change'
 import type { BotChangeScope } from '../../../../shared/bots/bot-change-scope'
@@ -48,6 +49,9 @@ import type {
 export type FocusEditorTabOptions = { userInitiated: true } | { inPlace: true }
 
 export type RuntimeNotifier = {
+  pipelineTrustRequested?(
+    event: Extract<RuntimeClientEvent, { type: 'pipelineTrustRequested' }>
+  ): void
   automationsChanged?(payload: {
     selector?: { kind: 'self' } | { kind: 'ssh'; targetId: string } | { kind: 'orphan' }
     reason?: 'definition' | 'run' | 'usage'

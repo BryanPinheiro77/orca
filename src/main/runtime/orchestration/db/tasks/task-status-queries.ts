@@ -10,7 +10,8 @@ export function totalTaskCount(counts: TaskStatusCounts): number {
     counts.dispatched +
     counts.completed +
     counts.failed +
-    counts.blocked
+    counts.blocked +
+    counts.cancelled
   )
 }
 
@@ -21,7 +22,8 @@ function isTaskStatus(value: unknown): value is TaskStatus {
     value === 'dispatched' ||
     value === 'completed' ||
     value === 'failed' ||
-    value === 'blocked'
+    value === 'blocked' ||
+    value === 'cancelled'
   )
 }
 
@@ -33,7 +35,8 @@ export function countTasksByStatus(this: OrchestrationDb): TaskStatusCounts {
     dispatched: 0,
     completed: 0,
     failed: 0,
-    blocked: 0
+    blocked: 0,
+    cancelled: 0
   }
   const rows = this.db.prepare('SELECT status, COUNT(*) AS count FROM tasks GROUP BY status').all()
   for (const row of rows) {

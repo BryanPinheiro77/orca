@@ -1,3 +1,4 @@
+import type { DispatchCreator } from '../../../../../orchestration/db/dispatch-depth'
 import type { RpcCallerScope } from '../../../../callers/rpc-caller-scope'
 import type { OrcaRuntimeService } from '../../../../../orca-runtime'
 import type { OrchestrationDb } from '../../../../../orchestration/db/orchestration-db'
@@ -15,6 +16,8 @@ import type { WorkerStartMutation } from './worker-start-mutation'
 import type { WorkerFollowUp } from '../follow-up/worker-follow-up-placement'
 
 export type LocalWorkerStartArgs = {
+  systemCoordinatorWorktreeId?: string
+  systemCreator?: DispatchCreator
   params: WorkerStartInput
   runtime: OrcaRuntimeService
   db: OrchestrationDb

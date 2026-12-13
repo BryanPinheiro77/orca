@@ -21,7 +21,7 @@ export function updateTaskStatus(
   requestedResult?: string
 ): TaskRow | undefined {
   const result = explicitTaskResult(requestedResult)
-  const terminalStatus = status === 'completed' || status === 'failed'
+  const terminalStatus = status === 'completed' || status === 'failed' || status === 'cancelled'
   const requiresActiveDispatch = status === 'dispatched'
   const permitsActiveDispatch = terminalStatus || requiresActiveDispatch
   // Reserve the WAL writer before lifecycle reads to avoid a stale snapshot.
@@ -111,7 +111,7 @@ export function updateTaskStatus(
       return current
     }
     if (terminalStatus) {
-      settleActiveDispatchesForTask(this, id, status, result)
+      settleActiveDispatchesForTask(this, id, status === 'cancelled' ? 'failed' : status, result)
     }
     if (status === 'completed') {
       this.promoteReadyTasks(id)

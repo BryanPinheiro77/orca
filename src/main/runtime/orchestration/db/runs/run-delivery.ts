@@ -1,5 +1,6 @@
 import type { MessageType, MessageRow, RunRow, DeliveryRow } from '../orchestration-records'
 import { OrchestrationError } from '../../orchestration-error'
+import { refusePipelineMailboxConsumer } from '../../pipelines/pipeline-mailbox-owner'
 import { exposeMessageListTimestamps } from '../utc-timestamp'
 import type { OrchestrationDb } from '../orchestration-db'
 import type { MailboxDeliveryBatch } from '../messages/role-mailbox-delivery'
@@ -11,6 +12,7 @@ export function requireCurrentConsumer(
   runId: string,
   consumerGeneration: number
 ): RunRow {
+  refusePipelineMailboxConsumer(this, runId)
   const run = this.getRunRaw(runId)
   if (!run || run.legacy === 1 || run.consumer_generation !== consumerGeneration) {
     throw new OrchestrationError(

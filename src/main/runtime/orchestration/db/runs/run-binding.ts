@@ -1,5 +1,6 @@
 import type { RunRow } from '../orchestration-records'
 import { OrchestrationError } from '../../orchestration-error'
+import { refusePipelineMailboxConsumer } from '../../pipelines/pipeline-mailbox-owner'
 import { LEGACY_CONTRACT_VERSION } from '../contract-constants'
 import { isEquivalentPaneKey } from '../pane-key-match'
 import type { OrchestrationDb } from '../orchestration-db'
@@ -30,6 +31,7 @@ export function bindRun(
     }
   }
 ): RunRow | undefined {
+  refusePipelineMailboxConsumer(this, params.runId)
   const coordinator = {
     terminalHandle: params.coordinatorHandle,
     paneKey: params.coordinatorPaneKey,

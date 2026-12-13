@@ -3,6 +3,7 @@ import {
   isTerminalPromptMutation
 } from '../../../../../shared/orchestration/orchestration-rpc-contract'
 import {
+  RESUMABLE_PENDING_METHODS,
   beginAtomicWorkerReceipt,
   openMutationReceiptAccess
 } from './orchestration-mutation-admission'
@@ -50,14 +51,6 @@ export type DurableMutationInvocation = {
   /** A restart's pending row's checkpoint: the effect resumes with it rather than minting anew. */
   pendingCheckpoint?: unknown
 }
-
-/** Mutations whose pending receipt a restart re-enters, so a stop or cancel still finishes rather
- *  than answering operation_unknown: each re-runs its ordinary owner, which is safe to repeat. */
-const RESUMABLE_PENDING_METHODS: ReadonlySet<string> = new Set([
-  'orchestration.workerRelease',
-  'orchestration.workerStop',
-  'orchestration.peerRunCancel'
-])
 
 type InFlightMutation = {
   method: string
@@ -159,7 +152,9 @@ export class OrchestrationMutationExecutor {
       return { publicReceipt: stripMutationReplayNudge(receipted), storedReceipt: receipt }
     }
     const atomicWorkerAcceptance =
-      method === 'orchestration.workerStart' || method === 'orchestration.federationAttachStart'
+      method === 'orchestration.workerStart' ||
+      method === 'orchestration.federationAttachStart' ||
+      method === 'pipelines.run'
     // Worker topology validation precedes durable acceptance; join identical in-process attempts before that boundary.
     const starting = atomicWorkerAcceptance ? this.inFlight.get(key) : undefined
     if (starting) {

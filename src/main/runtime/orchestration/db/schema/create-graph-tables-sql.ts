@@ -163,7 +163,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   status        TEXT NOT NULL DEFAULT 'pending'
     CHECK(status IN (
       'pending', 'ready', 'dispatched',
-      'completed', 'failed', 'blocked'
+      'completed', 'failed', 'blocked', 'cancelled'
     )),
   deps          TEXT NOT NULL DEFAULT '[]',
   result        TEXT,

@@ -15,7 +15,10 @@ import { publishBotViewChanges } from '../bots/bot-view-change-publication'
 import { syncPRAutoRefreshCadence } from '../github/pull-requests/refresh/pr-auto-refresh-cadence-sync'
 import { followBotPermissionDefault } from '../bots/bot-home-permission-sync'
 import { sidebarFactsRuntime } from './sidebar-inputs/orca-runtime-sidebar-temporal'
-import { OrcaRuntimeWithClosedTabReopen } from './session-tabs/reopen/closed-tab-reopen-runtime'
+import {
+  OrcaRuntimeWithPipelines,
+  startPipelineRecovery
+} from './orchestration/pipelines/runtime-pipelines'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import type { RuntimeCommandSurfaceHost } from './construction/runtime-installed-command-surfaces'
@@ -68,7 +71,7 @@ import { watchPairedServerAskListening } from './orchestration/federation/paired
 import { publishEveryonesActivityMarkChanges } from './client/activity-marks/teammate-activity-marks'
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- SAFETY: The existing Linear installer supplies the canonical prototype surface.
-class OrcaRuntimeService extends OrcaRuntimeWithClosedTabReopen {
+class OrcaRuntimeService extends OrcaRuntimeWithPipelines {
   protected override assertStructuredQueuedMessageAllowed(sessionId: string, messageId: string) {
     botGroups.assertBotGroupQueuedMessageAllowed(this, sessionId, messageId)
   }
@@ -199,7 +202,7 @@ class OrcaRuntimeService extends OrcaRuntimeWithClosedTabReopen {
     return this.references.find(params)
   }
 
-  constructor(...args: ConstructorParameters<typeof OrcaRuntimeWithClosedTabReopen>) {
+  constructor(...args: ConstructorParameters<typeof OrcaRuntimeWithPipelines>) {
     super(...args)
     // Headless hosts must register both invalidators themselves; they never load desktop IPC.
     registerDetectedWorktreeScanInvalidation()
@@ -295,6 +298,7 @@ class OrcaRuntimeService extends OrcaRuntimeWithClosedTabReopen {
   protected continueRestoredWorkerMail(db: OrchestrationDb): void {
     const isCurrent = () => this._orchestrationDb === db
     startRestoredWorkerMailLazy(this, db, isCurrent)
+    startPipelineRecovery(this, db, isCurrent)
     botGroups.startBotGroupsSoon(this, isCurrent)
     this.startQuestionReconciler(db, (taker, ids, chat) =>
       notifyAgentQuestionLazy(this, taker, ids, chat)
@@ -346,11 +350,7 @@ class OrcaRuntimeService extends OrcaRuntimeWithClosedTabReopen {
   ): Record<string, RemoteLayoutSnapshot> =>
     this.store?.getRemoteLayoutSnapshots?.(environmentIds) ?? {}
 
-  async listPipelines(repoSelector?: string) {
-    const { readPipelineCatalog } = await import('../pipelines/read-pipelines')
-    const repo = repoSelector ? await this.showRepo(repoSelector) : undefined
-    return readPipelineCatalog(repo, this.requireStore().listSavedPipelines?.() ?? [])
-  }
+  protected pipelineRuntimeService = (): OrcaRuntimeService => this
 
   /** Return the already-open record store without waiting. */
   openedAgentSessionRecordStore = (): AgentSessionRecordStore | null =>

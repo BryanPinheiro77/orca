@@ -3,7 +3,7 @@ import type {
   PersistedTrustedOrcaHooks
 } from '../orca-yaml-hook-types'
 
-export type OrcaHookTrustKind = Exclude<keyof PersistedTrustedOrcaHookRepo, 'all'>
+export type OrcaHookTrustKind = Exclude<keyof PersistedTrustedOrcaHookRepo, 'all' | 'pipeline'>
 
 const ORCA_HOOK_TRUST_KINDS = [
   'setup',

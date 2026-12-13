@@ -41,6 +41,8 @@ export function resetAll(this: OrchestrationDb): void {
   this.runResetTransaction(
     `
     ${OWE_REMOTE_RUN_CANCELS_SQL}
+    DELETE FROM pipeline_stage_runs;
+    DELETE FROM pipeline_runs;
     DELETE FROM coordinator_runs;
     DELETE FROM worker_dock_delegations;
     DELETE FROM decision_gates;
@@ -80,6 +82,8 @@ export function resetTasks(this: OrchestrationDb): ResetRemovedWork | undefined 
   const watermark = this.runResetTransaction(
     `
     ${OWE_REMOTE_RUN_CANCELS_SQL}
+    DELETE FROM pipeline_stage_runs;
+    DELETE FROM pipeline_runs;
     DELETE FROM coordinator_runs;
     DELETE FROM decision_gates;
     DELETE FROM remote_questions;

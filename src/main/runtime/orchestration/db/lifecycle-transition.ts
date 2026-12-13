@@ -65,7 +65,15 @@ const ENTITY_TABLE: Record<LifecycleEntity, { table: string; id: string; state: 
   worker: { table: 'worker_dispatches', id: 'dispatch_id', state: 'state' }
 }
 
-const TASK_STATUSES = ['pending', 'ready', 'dispatched', 'completed', 'failed', 'blocked'] as const
+const TASK_STATUSES = [
+  'pending',
+  'ready',
+  'dispatched',
+  'completed',
+  'failed',
+  'blocked',
+  'cancelled'
+] as const
 
 /** Explicit lifecycle graph; Dispatch and worker terminal states have no outgoing edges. */
 const LEGAL_TRANSITIONS: Record<LifecycleEntity, Record<string, readonly string[]>> = {
@@ -76,7 +84,8 @@ const LEGAL_TRANSITIONS: Record<LifecycleEntity, Record<string, readonly string[
     dispatched: TASK_STATUSES,
     blocked: TASK_STATUSES,
     completed: TASK_STATUSES,
-    failed: TASK_STATUSES
+    failed: TASK_STATUSES,
+    cancelled: ['cancelled']
   },
   dispatch: {
     pending: ['pending', 'dispatched', 'completed', 'failed', 'circuit_broken'],

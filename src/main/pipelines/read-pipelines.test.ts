@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { readPipelineCatalog } from './read-pipelines'
+import { readContainedPipeline } from './read-contained-pipeline'
 
 const race = vi.hoisted(() => ({
   replace: undefined as (() => Promise<void>) | undefined,
@@ -77,3 +78,16 @@ it.each([false, true])(
     }
   }
 )
+
+it('rejects invalid UTF-8 instead of hashing replacement characters', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'orca-pipeline-encoding-'))
+  try {
+    const directory = join(root, '.orca', 'pipelines')
+    await mkdir(directory, { recursive: true })
+    const file = join(directory, 'invalid.yaml')
+    await writeFile(file, Buffer.from([0x23, 0xff, 0x0a]))
+    await expect(readContainedPipeline(file, root, directory, 'invalid.yaml')).rejects.toThrow()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

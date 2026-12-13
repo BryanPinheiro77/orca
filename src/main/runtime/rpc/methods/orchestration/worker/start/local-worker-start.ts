@@ -50,10 +50,11 @@ export async function startLocalWorker(args: LocalWorkerStartArgs): Promise<unkn
   const createsWorktree = requestedWorktree === 'new-child' || requestedWorktree === 'new-top-level'
   const creationTargetFor = (callerWorktreeId: string) =>
     resolveWorkerWorktreeCreationTarget({ runtime, requestedWorktree, callerWorktreeId, ...params })
-  const coordinatorWorktreeId = await refuseUnmatchedWorkerSelector(
-    { flag: '--from', value: params.from },
-    () => resolveDispatchCallerWorktreeId(runtime, params.from, callerSession)
-  )
+  const coordinatorWorktreeId =
+    args.systemCoordinatorWorktreeId ??
+    (await refuseUnmatchedWorkerSelector({ flag: '--from', value: params.from }, () =>
+      resolveDispatchCallerWorktreeId(runtime, params.from, callerSession)
+    ))
   const existingWorktree =
     requestedWorktree === 'current' ? `id:${coordinatorWorktreeId}` : requestedWorktree
   const targetLabel = workerStartTargetLabel({ ...args.params, createsWorktree, requestedWorktree })

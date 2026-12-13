@@ -48,6 +48,7 @@ export const RETIRED_RUN_SHELL_SQL = `
   r.legacy = 0 AND r.home_database = 'this_database'
   AND ${expired('r.created_at')} AND ${expired('r.updated_at')}
   AND NOT EXISTS (SELECT 1 FROM peer_runs WHERE peer_runs.run_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM pipeline_runs WHERE pipeline_runs.run_id = r.id)
   AND NOT EXISTS (SELECT 1 FROM legacy_adoptions WHERE legacy_adoptions.adopted_run_id = r.id)
   AND NOT EXISTS (SELECT 1 FROM remote_run_links WHERE remote_run_links.run_id = r.id)
   AND NOT EXISTS (SELECT 1 FROM remote_placements WHERE remote_placements.run_id = r.id)
