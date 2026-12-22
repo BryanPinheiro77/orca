@@ -1,4 +1,9 @@
 // A status line Orca writes into a bot's chat, as the journal shows it: no turn, no notification.
+import {
+  PREVIOUS_HOME_LABEL,
+  PREVIOUS_HOME_PRESENTATION,
+  PREVIOUS_HOME_PREFIX
+} from '../../shared/agent-session/journal/previous-home-note'
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalPlainStatusItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
@@ -31,15 +36,30 @@ export async function writeInChatThrough(
   host: ChatStatusLineHost,
   sessionId: string,
   body: AgentJournalPlainStatusItem,
-  messageIdPrefix: string
+  messageIdPrefix: string,
+  suffix: string = randomUUID()
 ): Promise<void> {
   try {
     const destination = await host.captureAgentStartDestination(sessionId)
     if (destination) {
-      const line = { body, messageId: `${messageIdPrefix}${randomUUID()}` }
+      const line = { body, messageId: `${messageIdPrefix}${suffix}` }
       await host.appendAgentStart(destination, line, Date.now())
     }
   } catch (error) {
     console.warn('[bots] chat status line failed', error)
   }
+}
+
+export function writePreviousHomeLink(
+  host: ChatStatusLineHost,
+  sessionId: string,
+  previous: string
+) {
+  return writeInChatThrough(
+    host,
+    sessionId,
+    { kind: 'status', presentation: PREVIOUS_HOME_PRESENTATION, text: PREVIOUS_HOME_LABEL },
+    PREVIOUS_HOME_PREFIX,
+    previous
+  )
 }

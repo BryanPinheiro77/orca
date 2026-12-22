@@ -58,7 +58,7 @@ export function MobileBotHomeRotation(props: {
       <SettingsNote>
         {t(
           'bots.homeRotation.description',
-          'Starts a fresh Home Chat when any configured limit is reached, once the chat is idle and not being viewed. Previous chats and tabs stay available.'
+          'Starts a fresh Home Chat at any configured limit. Orca waits until the chat is idle, nobody is viewing it and pending handoffs are answered. Memory and previous chats stay available.'
         )}
       </SettingsNote>
       <SettingsSection first>
@@ -87,6 +87,15 @@ export function MobileBotHomeRotation(props: {
           onChangeText={(value) => form.change('afterTurns', value)}
         />
         <TextField
+          label={t('bots.homeRotation.percent', 'Context used (%)')}
+          accessibilityLabel={t('bots.homeRotation.percent', 'Context used (%)')}
+          value={form.draft.contextPercent}
+          placeholder={t('bots.homeRotation.unset', 'Not set')}
+          keyboardType="number-pad"
+          editable={!disabled}
+          onChangeText={(value) => form.change('contextPercent', value)}
+        />
+        <TextField
           label={t('bots.homeRotation.context', 'Context tokens')}
           accessibilityLabel={t('bots.homeRotation.context', 'Context tokens')}
           value={form.draft.contextTokens}
@@ -111,7 +120,7 @@ export function MobileBotHomeRotation(props: {
       <SettingsNote>
         {t(
           'bots.homeRotation.mobileLimits',
-          'Daily time uses HH:mm on the bot computer. Turn range: 1–100,000. Context range: 1,024–10,000,000 tokens; unknown context cannot trigger rotation. Clear a field to skip it.'
+          'Use HH:mm on the bot computer, 1–100,000 turns, 1–100% of the current window or 1,024–10,000,000 tokens. Unknown usage won’t trigger rotation. Clear a field to skip it.'
         )}
       </SettingsNote>
       <SettingsNote>

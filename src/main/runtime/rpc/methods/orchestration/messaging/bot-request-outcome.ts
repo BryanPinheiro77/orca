@@ -3,7 +3,6 @@
  * ends with no answer, or is dropped unread, wakes the sender to tell the asker. */
 
 import type { MessageRow } from '../../../../orchestration/db/orchestration-records'
-import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 import { botOfSession } from '../../../../../bots/bot-session-tabs'
 import { botRequestRecord } from './bot-request-record'
@@ -27,7 +26,7 @@ import { alertBotSideChatFailure } from '../../../../../bots/bot-side-chat-failu
 import { failureNamingHostCap } from './turn-host-cap-refusal'
 import { chatHandles, sessionMailboxes } from './bot-status-waiting-ask'
 import { hasDeliverableFollowUpMail } from '../../../../orchestration/mailbox/questions/question-reconcile'
-import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../../shared/agent-session/identity/orca-session-address-prefix'
+import { ownedRunMailboxes } from './bot-request-ownership'
 import { botChatWorking, closeEndedHandoffs } from './bot-handoff-end'
 
 export {
@@ -256,22 +255,6 @@ async function settleBotRequests(
 async function continuesAfterUsageLimit(sessionId: string): Promise<boolean> {
   const host = getStructuredAgentSessionHost()
   return (await host?.readUsageLimitContinue(sessionId))?.state === 'scheduled'
-}
-
-/** Run mailboxes this chat coordinated that have no other live coordinator now. */
-function ownedRunMailboxes(db: OrchestrationDb, onlyTo: string): Set<string> {
-  const rows = db.db
-    .prepare(
-      `SELECT h.run_id AS run_id
-         FROM run_coordinator_handles h
-         JOIN runs r ON r.id = h.run_id
-        WHERE h.terminal_handle = ?
-          AND (r.coordinator_orca_session_id IS NULL OR r.coordinator_orca_session_id = ?)`
-    )
-    .all(`${ORCA_SESSION_ADDRESS_PREFIX}${onlyTo}`, onlyTo)
-  return new Set(
-    rows.flatMap((row) => (typeof row.run_id === 'string' ? [`run:${row.run_id}`] : []))
-  )
 }
 
 /** Requests a bot will never answer: it was paused or deleted, or its Chat replaced or deleted. */

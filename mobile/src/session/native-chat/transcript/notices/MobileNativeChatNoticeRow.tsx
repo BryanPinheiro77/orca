@@ -201,14 +201,19 @@ export function MobileNativeChatNoticeRow({
       return <MobileNativeChatHarnessSwitchedDivider look={look} fontScale={fontScale} />
     case 'automatic-switch':
       return <MobileNativeChatAutomaticSwitchDivider look={look} fontScale={fontScale} />
+    case 'previous-home':
     case 'forked-from': {
-      const { sourceName, sourceSessionId } = look
+      const { sourceSessionId } = look
+      const sourceName =
+        look.kind === 'previous-home'
+          ? t('bots.homeRotation.previous', 'Previous Home Chat')
+          : look.sourceName
       return (
         // No label on the row: it would replace the text and hide the source link from screen readers.
         <View style={mobileNativeChatDividerStyles.divider}>
           <View style={mobileNativeChatDividerStyles.rule} />
           <Text style={mobileNativeChatDividerStyles.dividerLabel}>
-            {copy.forkedFrom}{' '}
+            {look.kind === 'forked-from' && `${copy.forkedFrom} `}
             {openForkSource ? (
               <Text
                 accessibilityRole="link"

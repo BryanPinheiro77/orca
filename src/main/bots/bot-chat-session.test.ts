@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../shared/bot-types'
 import { makeTestBot } from './bot.test-fixture'
+import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import { structuredAgentSessionStatusBlock } from '../../shared/agent-session/view/structured-agent-session-status-block'
+import { nativeChatNoticeLook } from '../../shared/native-chat/transcript/notices/native-chat-notice'
 import {
   botHome,
   botHomeOfSession,
@@ -270,6 +273,19 @@ describe('a Home Chat for each person', () => {
     expect(bot().chatSessionId).toBe(next)
     expect(host.isSessionTabVisible(previous)).toBe(true)
     expect(host.deps.store.getConversation(previous)?.conversationName).not.toBe('Home')
+    const reads = await host.journalReads(next!)
+    const itemId = agentJournalItemKey({
+      provider: 'orca',
+      clientMessageId: `previous-home:${previous}`
+    })
+    const body = await reads.itemBody(itemId)
+    if (body?.kind !== 'status') {
+      throw new Error('Missing previous Home status')
+    }
+    expect(
+      nativeChatNoticeLook(structuredAgentSessionStatusBlock(body, undefined, itemId), itemId)
+    ).toEqual({ kind: 'previous-home', sourceSessionId: previous })
+    expect(await reads.endedTurnCount()).toBe(0)
   })
 
   it('serializes automatic replacement against a manual reset and rechecks the Home pointer', async () => {

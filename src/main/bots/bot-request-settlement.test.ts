@@ -17,6 +17,7 @@ import { journalDomainSubmission } from '../native-chat/agent-session-journal/jo
 import type { ResolveDispatchInput } from '../native-chat/agent-session-journal/journal-store-contracts'
 import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
 import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
+import { hasPendingHomeRequests } from '../runtime/rpc/methods/orchestration/messaging/bot-request-ownership'
 import { stampQuestionTakes } from '../runtime/orchestration/db/messages/mail-taker'
 import { recordPeerQuestionOut } from '../runtime/orchestration/federation/peer-mail/peer-questions-out'
 import { storePeerReply } from '../runtime/orchestration/federation/peer-mail/peer-reply-store'
@@ -159,6 +160,18 @@ function request(subject: string, purpose: 'handoff' | 'question' = 'handoff'): 
   }
   return admitted.message.id
 }
+
+it('keeps an unanswered handoff on its Home through delivery and /clear until it is answered', () => {
+  const id = request('keep this work')
+  const pending = () => hasPendingHomeRequests(db, 'helper', ['chat', 'successor'])
+  expect(pending()).toBe(true)
+  db.markAsReadAndDelivered([id], { kind: 'session', sessionId: 'chat' })
+  expect(pending()).toBe(true)
+  expect(hasPendingHomeRequests(db, 'helper', ['another-chat'])).toBe(false)
+  expect(db.getBotRequestOutcome(id)).toBeNull()
+  db.recordBotRequestOutcome(id, 'answered')
+  expect(pending()).toBe(false)
+})
 
 const transaction = <T>(run: () => T): T => {
   journalDb.exec('BEGIN IMMEDIATE')

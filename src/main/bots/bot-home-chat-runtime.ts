@@ -20,7 +20,7 @@ export function runtimeBotChats(
   automatic?: {
     admit: () => boolean
     liveSessionId: () => string
-    summaryCursor?: () => AgentJournalCursor | null
+    rotationCursor: () => AgentJournalCursor | null
   }
 ) {
   let awaitedHost: Awaited<ReturnType<typeof requireStructuredHost>> | null = null
@@ -78,11 +78,10 @@ export function runtimeBotChats(
           const current = automatic.admit()
           const reading = (awaitedHost?.reads.subscriberCount(live) ?? 1) > 0
           reason = `${work.state}; same=${work.sessionId === live}; current=${current}; reading=${reading}`
-          const expected = automatic.summaryCursor?.()
-          const summarized =
-            !expected || (!!work.cursor && sameJournalCursor(expected, work.cursor))
+          const expected = automatic.rotationCursor()
+          const unchanged = !expected || (!!work.cursor && sameJournalCursor(expected, work.cursor))
           return (
-            work.sessionId === live && work.state === 'idle' && current && !reading && summarized
+            work.sessionId === live && work.state === 'idle' && current && !reading && unchanged
           )
         })
       } catch {
@@ -91,7 +90,14 @@ export function runtimeBotChats(
       return { stopped: structuredSessionCloseSettled(live) }
     },
     handOverRuns: (bot, of, replaced, next) =>
-      handOverReplacedBotChatRuns(runtime, bot, automatic?.liveSessionId() ?? replaced, next, of),
+      handOverReplacedBotChatRuns(
+        runtime,
+        bot,
+        automatic?.liveSessionId() ?? replaced,
+        next,
+        of,
+        automatic ? 'automatic' : 'manual'
+      ),
     dropUnreadMail: (bot, replaced) => dropReplacedChatMail(runtime, bot.id, replaced),
     isThreadLinked: (sessionId) => isBotSessionThreadLinked(runtime, sessionId),
     homeOfChat: (bot, sessionId) => botHomeOfChat(runtime, bot, sessionId)
