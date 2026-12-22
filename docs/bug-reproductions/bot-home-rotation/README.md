@@ -9,6 +9,11 @@ The host persists `homeRotation: { setting, since }` on the bot through the exis
 - `dailyAt`: `HH:mm` in the execution host's local timezone, using the existing automation calendar and DST rules.
 - `afterTurns`: ended turns (including failed/interrupted turns) in the current Home session, using the journal's maintained turn count.
 - `contextTokens`: the provider's latest known main-thread context input, including input cache. Unknown or percentage-only context does not satisfy a token threshold. Output tokens are not added to context input.
+- `contextPercent` accepts a whole number from 1 to 100. Orca uses the current session’s window and compares counts before rounding. Agents that report only a percentage can also trigger rotation. An estimate without a window or a reset with unknown usage waits for fresh data.
+
+For [#76569](https://github.com/stablyai/orca/issues/76569), run `orca bot home-rotation set --bot <name> --on --context-percent 80`. With a window of 828,400 tokens, 662,719 stays below the threshold and 662,720 qualifies. Clear it with `--context-percent none` and use `--off` if no other trigger remains.
+
+A pending handoff or unread request for this Home delays rotation, including after `/clear`. When rotation succeeds, **Previous Home Chat** opens the old conversation from the new one. The bot keeps its memory and open items. Use `--save-open-items yes` for an additional index or `--summarize-context yes` for a generated summary.
 
 CLI edits send only named fields and are merged against the current policy inside the controller write queue, so a checkpoint edit cannot undo a concurrent disable. Triggers are alternatives. A daily occurrence must be newer than both the Home's durable creation time and the saved policy's activation time. Unrelated edits and unchanged settings preserve this activation time; enabling or changing the daily time starts a new schedule. Sleeping through several days owes one replacement, not a replay of every missed day. A manual replacement satisfies old daily slots too. No independent rotation ledger or timer is needed for those decisions.
 

@@ -14,6 +14,7 @@ import { readJournalDomainOperationWindow } from '../native-chat/agent-session-j
 import { JournalSqlScope } from '../native-chat/agent-session-journal/journal-sql-scope'
 import type { ResolveDispatchInput } from '../native-chat/agent-session-journal/journal-store-contracts'
 import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
+import { hasPendingHomeRequests } from '../runtime/rpc/methods/orchestration/messaging/bot-request-ownership'
 import {
   dropUnreadBotRequests,
   settleBotRequestFailure,
@@ -652,7 +653,9 @@ it('drops a read-but-unanswered handoff addressed through a Run when its coordin
   })
   db.markAsReadAndDelivered([handoff], { kind: 'session', sessionId: childChat })
 
+  expect(hasPendingHomeRequests(db, 'worker-bot', [childChat])).toBe(true)
   await dropUnreadBotRequests(runtime(), 'worker-bot', 'chat-deleted', childChat)
+  expect(hasPendingHomeRequests(db, 'worker-bot', [childChat])).toBe(false)
   expect(db.getBotRequestOutcome(handoff)).toBe('dropped')
   expect(notices()).toEqual([
     expect.stringContaining("WorkerBot's chat was deleted before it answered your handoff")

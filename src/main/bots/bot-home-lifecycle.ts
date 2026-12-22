@@ -19,7 +19,7 @@ import { carryQueuedMessages } from './bot-chat-queued-carry'
 import type { BotChatDependencies, BotChatHost } from './bot-chat-session'
 import { botHomeRootOf, nameNewHome } from './bot-home-chat-name'
 import { markChatClosingOnItsOwnTurn } from './bot-run-chat-own-close'
-import { writeInChatThrough } from './bot-chat-status-line'
+import { writeInChatThrough, writePreviousHomeLink } from './bot-chat-status-line'
 import { agentSessionHostStatusBody } from '../../shared/agent-session/view/agent-session-host-status-rows'
 import { CONTINUED_IN_NEW_HOME_ROW_PREFIX } from '../../shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity'
 
@@ -136,9 +136,14 @@ export function botHomeLifecycle(
           console.warn('[bots] the new Home tab was not brought to the front:', error)
         )
     }
+    if (deps.replacementVisibility === 'preserve' && replaced) {
+      await writePreviousHomeLink(host, sessionId, replaced)
+    }
     await deps.handOverRuns?.(saved, of, replaced, sessionId)
     await carryQueuedMessages(host, replaced, sessionId, deps.moveRunChat)
-    await deps.dropUnreadMail(bot, replaced)
+    if (deps.replacementVisibility !== 'preserve') {
+      await deps.dropUnreadMail(bot, replaced)
+    }
     await nameNewHome(
       host,
       saved,

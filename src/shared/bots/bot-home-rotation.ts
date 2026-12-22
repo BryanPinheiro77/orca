@@ -4,6 +4,8 @@ import type { AgentSessionContextUsage } from '../agent-session/conversation-con
 import { contextTokensFromUsage } from '../agent-session/conversation-context/agent-session-context-usage'
 import { latestAutomationOccurrenceAtOrBefore } from '../automations/scheduling/automation-schedule-occurrences'
 
+const contextPercent = () => z.number().int().min(1).max(100).nullable()
+
 const homeRotationFields = () =>
   z
     .object({
@@ -14,6 +16,7 @@ const homeRotationFields = () =>
         .nullable(),
       afterTurns: z.number().int().min(1).max(100_000).nullable(),
       contextTokens: z.number().int().min(1024).max(10_000_000).nullable(),
+      contextPercent: contextPercent(),
       saveOpenItems: z.boolean(),
       summarizeContext: z.boolean()
     })
@@ -22,13 +25,17 @@ const homeRotationFields = () =>
 export const BotHomeRotationPatch = lazyZodSchema(() => homeRotationFields().partial())
 export const BotHomeRotationSetting = lazyZodSchema(() =>
   homeRotationFields()
-    .extend({ summarizeContext: z.boolean().default(false) })
+    .extend({
+      summarizeContext: z.boolean().default(false),
+      contextPercent: contextPercent().default(null)
+    })
     .refine(
       (setting) =>
         !setting.on ||
         setting.dailyAt !== null ||
         setting.afterTurns !== null ||
-        setting.contextTokens !== null,
+        setting.contextTokens !== null ||
+        setting.contextPercent !== null,
       'Enable at least one Home rotation trigger.'
     )
 )
@@ -39,6 +46,7 @@ export const HOME_ROTATION_OFF: BotHomeRotation = {
   dailyAt: null,
   afterTurns: null,
   contextTokens: null,
+  contextPercent: null,
   saveOpenItems: false,
   summarizeContext: false
 }
@@ -85,6 +93,17 @@ export function homeRotationReason(
         : null
   if (setting.contextTokens !== null && tokens !== null && tokens >= setting.contextTokens) {
     return 'context'
+  }
+  const threshold = setting.contextPercent
+  if (threshold !== null) {
+    if (used?.kind === 'percentage') {
+      return used.percentage >= threshold ? 'context' : null
+    }
+    // Compare counts before rounding: a displayed 80% can still be below the limit.
+    const capacity = used?.kind === 'report' ? used.windowTokens : context?.window?.tokens
+    if (tokens !== null && capacity && capacity > 0 && tokens * 100 >= capacity * threshold) {
+      return 'context'
+    }
   }
   return null
 }
