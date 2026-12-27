@@ -1,4 +1,4 @@
-import { hasPendingHomeRequests } from './requests/bot-replaced-home-requests'
+import { HomeRequestMailbox } from './requests/bot-replaced-home-requests'
 import { sameJournalCursor } from '../native-chat/agent-session-journal/replay/journal-cursor'
 import type { AgentJournalCursor } from '../../shared/agent-session/journal/agent-session-journal-identity'
 import { saveHomeSummary, type HomeSummarySource } from './bot-home-summary'
@@ -154,9 +154,10 @@ export async function tickBotHomeRotation(runtime: OrcaRuntimeService): Promise<
           ) {
             return false
           }
+          const mailbox = new HomeRequestMailbox(candidate.id, resolved.lineage)
           pendingRequests = () => {
             const db = runtime.getExistingOrchestrationDb()
-            return db !== null && hasPendingHomeRequests(db, candidate.id, resolved.lineage)
+            return db !== null && mailbox.open(db, 'rotation').length > 0
           }
           if (pendingRequests()) {
             return false

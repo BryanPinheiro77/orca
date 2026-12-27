@@ -143,9 +143,7 @@ export function botHomeLifecycle(
     await place?.show(saved, sessionId).catch(() => undefined)
     await deps.handOverRuns?.(saved, of, replaced, sessionId)
     await carryQueuedMessages(host, replaced, sessionId, deps.moveRunChat)
-    if (!preserve) {
-      await deps.dropUnreadMail(bot, replaced)
-    }
+    await deps.dropUnreadMail(bot, replaced)
     await nameNewHome(host, saved, of, sessionId, replaced, preserve)
     if (preserve && wasVisible) {
       await deps

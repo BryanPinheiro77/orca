@@ -37,8 +37,7 @@ type MovedBotRequests = {
 
 const LISTED = 10
 
-// Read requests in a Run mailbox come too when no other live chat coordinates that Run: a finished Run
-// is unbound here, and nothing would answer them. Unread Run mail follows its Run.
+// Unread mail follows its Run on transfer, but defers automatic rotation (?4).
 const OPEN_HOME_REQUESTS = `
   FROM open_bot_requests o
   CROSS JOIN bot_requests r ON r.message_id = o.message_id
@@ -57,18 +56,24 @@ const OPEN_REQUESTS_SQL = `SELECT m.id, m.read,
   ${OPEN_HOME_REQUESTS}
   ORDER BY m.sequence`
 
-/** Unlike manual replacement, rotation waits even for unread requests addressed through a Run. */
-export function hasPendingHomeRequests(
-  db: OrchestrationDb,
-  botId: string,
-  lineage: readonly string[]
-): boolean {
-  const mailboxes = lineage.filter(isOrcaSessionId).map(formatOrcaSessionAddress)
-  return Boolean(
-    db.db
-      .prepare(`SELECT 1 ${OPEN_HOME_REQUESTS} LIMIT 1`)
-      .get(botId, JSON.stringify(mailboxes), JSON.stringify(lineage), 1)
-  )
+/** Reuse the same mailbox ownership for manual transfer and automatic admission. */
+export class HomeRequestMailbox {
+  private readonly handles: string
+  private readonly sessions: string
+
+  constructor(
+    private readonly botId: string,
+    lineage: readonly string[]
+  ) {
+    this.handles = JSON.stringify(lineage.filter(isOrcaSessionId).map(formatOrcaSessionAddress))
+    this.sessions = JSON.stringify(lineage)
+  }
+
+  open(db: OrchestrationDb, purpose: 'transfer' | 'rotation') {
+    const rotating = purpose === 'rotation'
+    const query = rotating ? `SELECT 1 ${OPEN_HOME_REQUESTS} LIMIT 1` : OPEN_REQUESTS_SQL
+    return db.db.prepare(query).all(this.botId, this.handles, this.sessions, rotating ? 1 : 0)
+  }
 }
 
 const CARRIED_REQUESTS_SQL = `SELECT m.id, m.type, m.read, m.subject, r.purpose,
@@ -137,9 +142,7 @@ function moveOpenRequests(
   const mailbox = formatOrcaSessionAddress(to)
   const mailboxes = from.map((id) => formatOrcaSessionAddress(id))
   return inOneWrite(db, () => {
-    const rows = db.db
-      .prepare(OPEN_REQUESTS_SQL)
-      .all(botId, JSON.stringify(mailboxes), JSON.stringify(from), 0)
+    const rows = new HomeRequestMailbox(botId, from).open(db, 'transfer')
     if (rows.length === 0) {
       return null
     }
@@ -161,7 +164,7 @@ function moveOpenRequests(
   })
 }
 
-/** Requests the new Chat can't answer go back to the replaced one, for `dropReplacedChatMail` to end. */
+/** Requests the new Chat can't answer go back to the replaced one, for `dropUnreadMail` to end. */
 function giveBackRequests(
   db: OrchestrationDb,
   { replaced, next }: Pick<CarriedBotRequests, 'replaced' | 'next'>,
@@ -238,7 +241,7 @@ export function readRequestsLine(read: readonly ReadBotRequest[], mailbox: strin
 }
 
 /** Call before the replaced Chat's Runs move, while they still name it. Requests that could not move
- *  stay for `dropReplacedChatMail` to end. */
+ *  stay for `dropUnreadMail` to end. */
 export async function carryOpenBotRequests(
   runtime: OrcaRuntimeService,
   botId: string,

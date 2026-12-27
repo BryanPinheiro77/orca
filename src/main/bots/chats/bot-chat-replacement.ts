@@ -24,66 +24,67 @@ export const closeReplacedBotChat = (runtime: OrcaRuntimeService, sessionId: str
     skipBotHandover: true
   })
 
-export async function handOverReplacedBotChatRuns(
-  runtime: OrcaRuntimeService,
-  bot: Bot,
-  replacedSessionId: string | null,
-  nextSessionId: string,
-  homeOf?: BotHomeOf,
-  mode: 'manual' | 'automatic' = 'manual'
-): Promise<void> {
-  if (!replacedSessionId || replacedSessionId === nextSessionId) {
-    return
-  }
-  const chatTitle =
-    readAgentSessionRecordStore()?.getRecord(replacedSessionId)?.conversationName ?? null
-  const carried = isBotHandoverSuppressed(bot.id)
-    ? null
-    : await carryOpenBotRequests(runtime, bot.id, replacedSessionId, nextSessionId)
-  const { notified } = await handOverBotChatToHome(runtime, bot, {
-    sessionIds: [replacedSessionId],
-    chatId: replacedSessionId,
-    chatTitle,
-    reason: 'replaced',
-    targetSessionId: nextSessionId,
-    ...(homeOf ? { homeOf } : {}),
-    ...(carried ? { readRequests: carried.read } : {})
-  })
-  if (carried) {
-    deliverCarriedRequests(runtime, carried, notified)
-  }
-  // If transfer failed, the preserved chat must still own its unfinished runs.
-  if (mode === 'manual') {
-    retireChatRuns(runtime, replacedSessionId)
-  }
-  if (homeOf) {
-    try {
-      const runs = googleSetupRuns()
-      await runs.load()
-      // A failed decision rolls back to the saved run, whose cards still belong in the new Home.
-      await runs.load(bot.id).catch(() => undefined)
-      const setup = runs.get(bot.id)
-      if (setup?.home && sameBotHome(setup.home, homeOf)) {
-        restoreGoogleSetupCard(nextSessionId, setup)
+export class BotChatReplacement {
+  constructor(
+    private readonly runtime: OrcaRuntimeService,
+    private readonly mode: 'manual' | 'automatic'
+  ) {}
+
+  readonly handOverRuns = async (
+    bot: Bot,
+    homeOf: BotHomeOf | undefined,
+    replacedSessionId: string | null,
+    nextSessionId: string
+  ): Promise<void> => {
+    const { runtime, mode } = this
+    if (!replacedSessionId || replacedSessionId === nextSessionId) {
+      return
+    }
+    const chatTitle =
+      readAgentSessionRecordStore()?.getRecord(replacedSessionId)?.conversationName ?? null
+    const carried = isBotHandoverSuppressed(bot.id)
+      ? null
+      : await carryOpenBotRequests(runtime, bot.id, replacedSessionId, nextSessionId)
+    const { notified } = await handOverBotChatToHome(runtime, bot, {
+      sessionIds: [replacedSessionId],
+      chatId: replacedSessionId,
+      chatTitle,
+      reason: 'replaced',
+      targetSessionId: nextSessionId,
+      ...(homeOf ? { homeOf } : {}),
+      ...(carried ? { readRequests: carried.read } : {})
+    })
+    if (carried) {
+      deliverCarriedRequests(runtime, carried, notified)
+    }
+    // If transfer failed, the preserved chat must still own its unfinished runs.
+    if (mode === 'manual') {
+      retireChatRuns(runtime, replacedSessionId)
+    }
+    if (homeOf) {
+      try {
+        const runs = googleSetupRuns()
+        await runs.load()
+        // A failed decision rolls back to the saved run, whose cards still belong in the new Home.
+        await runs.load(bot.id).catch(() => undefined)
+        const setup = runs.get(bot.id)
+        if (setup?.home && sameBotHome(setup.home, homeOf)) {
+          restoreGoogleSetupCard(nextSessionId, setup)
+        }
+      } catch (error) {
+        console.warn('[bots] failed to restore Google setup in the new Home', error)
       }
-    } catch (error) {
-      console.warn('[bots] failed to restore Google setup in the new Home', error)
     }
   }
-}
 
-/** `/new` and an agent change alike, after the handover carried the open requests: any still here (not
- *  moved, or given back because the new Home could not be handed or told of it) ends, telling its sender. */
-export async function dropReplacedChatMail(
-  runtime: OrcaRuntimeService,
-  botId: string,
-  replaced: string | null
-): Promise<void> {
-  if (replaced) {
-    // Loaded here: the request outcomes reach bot groups, which open Chats through this module.
-    const { dropUnreadBotRequests } =
-      await import('../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
-    await dropUnreadBotRequests(runtime, botId, 'new-chat', replaced)
+  /** A preserved chat can still answer requests that did not move. */
+  readonly dropUnreadMail = async (bot: Bot, replaced: string | null): Promise<void> => {
+    if (replaced && this.mode === 'manual') {
+      // Loaded here: the request outcomes reach bot groups, which open Chats through this module.
+      const { dropUnreadBotRequests } =
+        await import('../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
+      await dropUnreadBotRequests(this.runtime, bot.id, 'new-chat', replaced)
+    }
   }
 }
 
