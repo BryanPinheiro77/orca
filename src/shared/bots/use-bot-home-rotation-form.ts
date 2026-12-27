@@ -10,6 +10,7 @@ type Draft = {
   dailyAt: string
   afterTurns: string
   contextTokens: string
+  contextPercent: string
   saveOpenItems: boolean
   summarizeContext: boolean
 }
@@ -28,7 +29,8 @@ export function createBotHomeRotationFormHook({
       ...setting,
       dailyAt: setting.dailyAt ?? '',
       afterTurns: setting.afterTurns?.toString() ?? '',
-      contextTokens: setting.contextTokens?.toString() ?? ''
+      contextTokens: setting.contextTokens?.toString() ?? '',
+      contextPercent: setting.contextPercent?.toString() ?? ''
     }
     const [edits, setEdits] = useState<Partial<Draft>>({})
     const [busy, setBusy] = useState(false)
@@ -38,7 +40,8 @@ export function createBotHomeRotationFormHook({
       ...draft,
       dailyAt: draft.dailyAt.trim() || null,
       afterTurns: draft.afterTurns.trim() ? Number(draft.afterTurns) : null,
-      contextTokens: draft.contextTokens.trim() ? Number(draft.contextTokens) : null
+      contextTokens: draft.contextTokens.trim() ? Number(draft.contextTokens) : null,
+      contextPercent: draft.contextPercent.trim() ? Number(draft.contextPercent) : null
     }
     const patch: Partial<BotHomeRotation> = Object.fromEntries(
       (
@@ -47,6 +50,7 @@ export function createBotHomeRotationFormHook({
           'dailyAt',
           'afterTurns',
           'contextTokens',
+          'contextPercent',
           'saveOpenItems',
           'summarizeContext'
         ] as const

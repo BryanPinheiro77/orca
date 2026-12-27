@@ -104,10 +104,56 @@ it('preserves deferred daily slots across unrelated edits and rearms only a chan
   )
 })
 
-it('loads old policies with summary disabled without adding defaults to partial edits', () => {
+it('rotates at the exact fraction of the live window and defers after compaction', () => {
+  const policy = BotHomeRotationSchema.parse({
+    setting: { ...HOME_ROTATION_OFF, on: true, contextPercent: 80 },
+    since: 1
+  })
+  const report = {
+    kind: 'report' as const,
+    capturedAt: 2,
+    model: 'test',
+    categories: [],
+    percentage: 80,
+    windowTokens: 828400,
+    usedTokens: 662719
+  }
+  expect(homeRotationReason(policy, 1, 0, { used: report }, 3)).toBeNull()
+  expect(homeRotationReason(policy, 1, 0, { used: { ...report, usedTokens: 662720 } }, 3)).toBe(
+    'context'
+  )
+  const used = {
+    kind: 'estimate' as const,
+    capturedAt: 2,
+    usage: {
+      inputTokens: 500,
+      cacheReadInputTokens: 200,
+      cacheCreationInputTokens: 100,
+      outputTokens: 90
+    }
+  }
+  expect(homeRotationReason(policy, 1, 0, { used }, 3)).toBeNull()
+  const window = { tokens: 1000, capturedAt: 2 }
+  expect(homeRotationReason(policy, 1, 0, { used, window }, 3)).toBe('context')
+  expect(
+    homeRotationReason(policy, 1, 0, { used, window: { ...window, tokens: 1100 } }, 3)
+  ).toBeNull()
+  expect(
+    homeRotationReason(policy, 1, 0, { used: { kind: 'unknown', capturedAt: 3 }, window }, 3)
+  ).toBeNull()
+})
+
+it('loads old policies without adding defaults to partial edits', () => {
   const legacy = { ...HOME_ROTATION_OFF, on: true, afterTurns: 100 }
-  const { summarizeContext: _absent, ...old } = legacy
+  const { summarizeContext: _absent, contextPercent: _missing, ...old } = legacy
   const stored = BotHomeRotationSchema.parse({ setting: old, since: 1 })
+  expect(stored.setting.contextPercent).toBeNull()
+  const updated = patchedHomeRotationSetting(stored.setting, { contextPercent: 80 })
+  expect(patchedHomeRotationSetting(updated, { saveOpenItems: true }).contextPercent).toBe(80)
+  expect(patchedHomeRotationSetting(updated, { contextPercent: null })).toEqual(legacy)
+  for (const contextPercent of [0, 80.5, 101]) {
+    expect(BotHomeRotationPatch.safeParse({ contextPercent }).success).toBe(false)
+  }
   expect(stored.setting.summarizeContext).toBe(false)
   expect(BotHomeRotationPatch.parse({ saveOpenItems: true })).toEqual({ saveOpenItems: true })
   expect(

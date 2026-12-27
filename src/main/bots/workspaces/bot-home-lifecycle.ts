@@ -20,7 +20,7 @@ import type { BotChatDependencies, BotChatHost } from '../bot-chat-session'
 import { botHomeRootOf, nameNewHome } from './bot-home-chat-name'
 import type { BotHomePlace, BotHomePlaceHost } from './bot-home-place'
 import { markChatClosingOnItsOwnTurn } from '../runs/bot-run-chat-own-close'
-import { writeInChatThrough } from '../chats/bot-chat-status-line'
+import { writeInChatThrough, writePreviousHomeLink } from '../chats/bot-chat-status-line'
 import { agentSessionHostStatusBody } from '../../../shared/agent-session/view/agent-session-host-status-rows'
 import { CONTINUED_IN_NEW_HOME_ROW_PREFIX } from '../../../shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity'
 
@@ -82,6 +82,7 @@ export function botHomeLifecycle(
     if (!botHomeOpenable(bot, of)) {
       throw new Error('bot_not_shared')
     }
+    const preserve = deps.replacementVisibility === 'preserve'
     const replaced = deps.replacementSource?.() ?? botHome(bot, of)
     const wasVisible = Boolean(replaced && host.deps.store.isSessionTabVisible?.(replaced))
     const hadOld = Boolean(replaced && host.deps.store.getConversation(replaced))
@@ -113,12 +114,7 @@ export function botHomeLifecycle(
         followedMode: followedModeOf(host.deps.store.getConversation(sessionId)?.permissionMode)
       })
     } catch (error) {
-      if (
-        hadOld &&
-        replaced &&
-        of === 'owner' &&
-        (deps.replacementVisibility !== 'preserve' || wasVisible)
-      ) {
+      if (hadOld && replaced && of === 'owner' && (!preserve || wasVisible)) {
         const restore = wasActive && deps.activateTab ? deps.activateTab : deps.showTab
         await restore(bot, replaced).catch(() => undefined)
         await place?.show(bot, replaced).catch(() => undefined)
@@ -140,20 +136,18 @@ export function botHomeLifecycle(
           console.warn('[bots] the new Home tab was not brought to the front:', error)
         )
     }
+    if (preserve && replaced) {
+      await writePreviousHomeLink(host, sessionId, replaced)
+    }
     // Before the handover, which can take a while; the caller shows it again if this fails.
     await place?.show(saved, sessionId).catch(() => undefined)
     await deps.handOverRuns?.(saved, of, replaced, sessionId)
     await carryQueuedMessages(host, replaced, sessionId, deps.moveRunChat)
-    await deps.dropUnreadMail(bot, replaced)
-    await nameNewHome(
-      host,
-      saved,
-      of,
-      sessionId,
-      replaced,
-      deps.replacementVisibility === 'preserve'
-    )
-    if (deps.replacementVisibility === 'preserve' && wasVisible) {
+    if (!preserve) {
+      await deps.dropUnreadMail(bot, replaced)
+    }
+    await nameNewHome(host, saved, of, sessionId, replaced, preserve)
+    if (preserve && wasVisible) {
       await deps
         .showTab(saved, sessionId)
         .catch((error: unknown) => console.warn('[bots] new Home tab publication failed:', error))

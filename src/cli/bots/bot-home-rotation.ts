@@ -43,7 +43,8 @@ export const BOT_HOME_ROTATION_HANDLERS: Record<string, CommandHandler> = {
     }
     for (const [flag, field] of [
       ['after-turns', 'afterTurns'],
-      ['context-tokens', 'contextTokens']
+      ['context-tokens', 'contextTokens'],
+      ['context-percent', 'contextPercent']
     ] as const) {
       const value = getOptionalStringFlag(flags, flag)
       if (value !== undefined) {

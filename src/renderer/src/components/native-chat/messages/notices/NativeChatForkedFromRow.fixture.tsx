@@ -1,4 +1,5 @@
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
+import { agentJournalItemKey } from '../../../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { NativeChatForkedFromContext } from '../actions/native-chat-fork-context'
 import { NativeChatNoticeRow } from './NativeChatNoticeRow'
 import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
@@ -43,6 +44,23 @@ function Surface({ children }: { children: React.ReactNode }): React.JSX.Element
     </div>
   )
 }
+
+export const previousHome = defineFixture({
+  width: 460,
+  render: () => (
+    <Surface>
+      <NativeChatForkedFromContext.Provider value={open}>
+        <NativeChatNoticeRow
+          block={{ type: 'text', presentation: 'previous-home', text: 'Previous Home Chat' }}
+          messageId={agentJournalItemKey({
+            provider: 'orca',
+            clientMessageId: 'previous-home:sample-session'
+          })}
+        />
+      </NativeChatForkedFromContext.Provider>
+    </Surface>
+  )
+})
 
 export const states = defineFixture({
   width: 640,

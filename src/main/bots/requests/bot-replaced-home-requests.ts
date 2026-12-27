@@ -39,20 +39,37 @@ const LISTED = 10
 
 // Read requests in a Run mailbox come too when no other live chat coordinates that Run: a finished Run
 // is unbound here, and nothing would answer them. Unread Run mail follows its Run.
-const OPEN_REQUESTS_SQL = `SELECT m.id, m.read,
-    EXISTS (SELECT 1 FROM structured_mail_sends s WHERE s.message_id = m.id) AS held
+const OPEN_HOME_REQUESTS = `
   FROM open_bot_requests o
   CROSS JOIN bot_requests r ON r.message_id = o.message_id
   CROSS JOIN messages m ON m.id = o.message_id
   WHERE r.to_bot_id = ?1 AND (
     m.to_handle IN (SELECT value FROM json_each(?2))
-    OR (m.read = 1 AND EXISTS (
+    OR ((m.read = 1 OR ?4 = 1) AND EXISTS (
       SELECT 1 FROM run_coordinator_handles h JOIN runs ON runs.id = h.run_id
       WHERE m.to_handle = 'run:' || h.run_id
         AND h.terminal_handle IN (SELECT value FROM json_each(?2))
         AND (runs.coordinator_orca_session_id IS NULL
-          OR runs.coordinator_orca_session_id IN (SELECT value FROM json_each(?3))))))
+          OR runs.coordinator_orca_session_id IN (SELECT value FROM json_each(?3))))))`
+
+const OPEN_REQUESTS_SQL = `SELECT m.id, m.read,
+    EXISTS (SELECT 1 FROM structured_mail_sends s WHERE s.message_id = m.id) AS held
+  ${OPEN_HOME_REQUESTS}
   ORDER BY m.sequence`
+
+/** Unlike manual replacement, rotation waits even for unread requests addressed through a Run. */
+export function hasPendingHomeRequests(
+  db: OrchestrationDb,
+  botId: string,
+  lineage: readonly string[]
+): boolean {
+  const mailboxes = lineage.filter(isOrcaSessionId).map(formatOrcaSessionAddress)
+  return Boolean(
+    db.db
+      .prepare(`SELECT 1 ${OPEN_HOME_REQUESTS} LIMIT 1`)
+      .get(botId, JSON.stringify(mailboxes), JSON.stringify(lineage), 1)
+  )
+}
 
 const CARRIED_REQUESTS_SQL = `SELECT m.id, m.type, m.read, m.subject, r.purpose,
     CASE WHEN json_valid(r.record) THEN json_extract(r.record, '$.fromBotName') END AS sender
@@ -122,7 +139,7 @@ function moveOpenRequests(
   return inOneWrite(db, () => {
     const rows = db.db
       .prepare(OPEN_REQUESTS_SQL)
-      .all(botId, JSON.stringify(mailboxes), JSON.stringify(from))
+      .all(botId, JSON.stringify(mailboxes), JSON.stringify(from), 0)
     if (rows.length === 0) {
       return null
     }
