@@ -19,7 +19,7 @@ export function runtimeBotChats(
   automatic?: {
     admit: () => boolean
     liveSessionId: () => string
-    summaryCursor?: () => AgentJournalCursor | null
+    rotationCursor: () => AgentJournalCursor | null
   }
 ) {
   let awaitedHost: Awaited<ReturnType<typeof requireStructuredHost>> | null = null
@@ -85,11 +85,11 @@ export function runtimeBotChats(
             const current = automatic.admit()
             const reading = (awaitedHost?.reads.subscriberCount(live) ?? 1) > 0
             reason = `${work.state}; same=${work.sessionId === live}; current=${current}; reading=${reading}`
-            const expected = automatic.summaryCursor?.()
-            const summarized =
+            const expected = automatic.rotationCursor()
+            const unchanged =
               !expected || (!!work.cursor && sameJournalCursor(expected, work.cursor))
             return (
-              work.sessionId === live && work.state === 'idle' && current && !reading && summarized
+              work.sessionId === live && work.state === 'idle' && current && !reading && unchanged
             )
           }
         })

@@ -48,6 +48,33 @@ it('reads unchanged trigger facts once and invalidates on sequence, epoch and se
   expect([turnReads, contextReads]).toEqual([4, 3])
 })
 
+it('invalidates a percentage-only decision when a compaction advances the journal', async () => {
+  const cached = new HomeRotationReads()
+  const policy = { since: 0, setting: { ...HOME_ROTATION_OFF, on: true, contextPercent: 80 } }
+  let sequence = 1
+  let samples = 0
+  const reads = {
+    cursor: async () => ({ epoch: 'test', sequence }),
+    endedTurnCount: async () => 0,
+    contextUsage: async () => {
+      samples++
+      return {
+        used:
+          sequence === 1
+            ? { kind: 'percentage' as const, percentage: 80, capturedAt: 1 }
+            : { kind: 'unknown' as const, capturedAt: 2 }
+      }
+    }
+  }
+  const reason = () => cached.reason('home', policy, 0, reads, Date.now())
+  expect(await reason()).toBe('context')
+  expect(await reason()).toBe('context')
+  expect(samples).toBe(1)
+  sequence++
+  expect(await reason()).toBeNull()
+  expect(samples).toBe(2)
+})
+
 it('backs off a failed source, retries at expiry and immediately admits a changed source', async () => {
   const cached = new HomeRotationReads()
   let cursor = { epoch: 'first', sequence: 1 }

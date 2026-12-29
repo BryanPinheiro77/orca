@@ -715,6 +715,8 @@ const ORCA_CLI_BOTS_REFERENCE_MARKDOWN = [
   "",
   "## Automatic bot Home rotation",
   "",
+  "Set `ORCA bot home-rotation set --bot <name> --on --context-percent 80` to rotate at 80% of the current context window. Use a whole number from 1 to 100 or `none` to clear it. The new Home links to the previous chat.",
+  "",
   "The owner can inspect with `ORCA bot home-rotation get --bot <name> --json` and configure with `ORCA bot home-rotation set --bot <name> --on --daily-at 03:00 --after-turns 100 --context-tokens 200000 --save-open-items yes`. Use `--off` to disable, `none` to clear a trigger, and `--environment` for the bot’s host. Off by default; host-local daily time, ended current-epoch turns, or known main-thread context input trigger an idle-only replacement on the existing scheduler. Active readers, queued work and unknown ownership defer it. Only the owner’s Home rotates. The optional `--save-open-items yes` checkpoint is a bounded index of existing open items. Separately, `--summarize-context yes` enables a tool-free model summary of bounded recent Home prose before rotation; it consumes tokens through the bot’s configured agent. A failed or stale summary defers rotation, with a 15-minute minimum between summary attempts. Both options default off. Generated snapshots are discoverable from MEMORY.md, may be inaccurate, and do not replace the old chat.",
   "",
   "## Leaving a thread (`--leave-thread`)",

@@ -20,7 +20,7 @@ import type { BotChatDependencies, BotChatHost } from '../chats/bot-chat-session
 import { botHomeRootOf, nameNewHome } from './bot-home-chat-name'
 import type { BotHomePlace, BotHomePlaceHost } from './bot-home-place'
 import { markChatClosingOnItsOwnTurn } from '../runs/bot-run-chat-own-close'
-import { writeInChatThrough } from '../chats/bot-chat-status-line'
+import { writeInChatThrough, writePreviousHomeLink } from '../chats/bot-chat-status-line'
 import { agentSessionHostStatusBody } from '../../../shared/agent-session/view/agent-session-host-status-rows'
 import { CONTINUED_IN_NEW_HOME_ROW_PREFIX } from '../../../shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity'
 
@@ -144,6 +144,9 @@ export function botHomeLifecycle(
           .catch((error: unknown) =>
             console.warn('[bots] the new Home tab was not brought to the front:', error)
           )
+      }
+      if (deps.replacementVisibility === 'preserve' && replaced) {
+        await writePreviousHomeLink(host, sessionId, replaced)
       }
       // Before the handover, which can take a while; the caller shows it again if this fails.
       await place?.show(saved, sessionId).catch(() => undefined)

@@ -1,5 +1,9 @@
 import type { CommandHandler } from '../dispatch/dispatch'
-import { getRequiredStringFlag, getOptionalStringFlag } from '../arguments/flags'
+import {
+  getRequiredStringFlag,
+  getOptionalStringFlag,
+  getPresentStringFlag
+} from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import {
@@ -42,9 +46,13 @@ export const BOT_HOME_ROTATION_HANDLERS: Record<string, CommandHandler> = {
     }
     for (const [flag, field] of [
       ['after-turns', 'afterTurns'],
-      ['context-tokens', 'contextTokens']
+      ['context-tokens', 'contextTokens'],
+      ['context-percent', 'contextPercent']
     ] as const) {
-      const value = getOptionalStringFlag(flags, flag)
+      const value =
+        flag === 'context-percent'
+          ? getPresentStringFlag(flags, flag)
+          : getOptionalStringFlag(flags, flag)
       if (value !== undefined) {
         setting[field] = value === 'none' ? null : Number(value)
       }

@@ -47,6 +47,17 @@ export function BotHomeRotationSection({ bot }: { bot: Bot }): React.JSX.Element
       help: t('bots.homeRotation.turnsHelp', '1–100,000 turns. Leave empty to skip.')
     },
     {
+      key: 'contextPercent',
+      label: t('bots.homeRotation.percent', 'Context used (%)'),
+      type: 'number',
+      min: 1,
+      max: 100,
+      help: t(
+        'bots.homeRotation.percentHelp',
+        'Use 1–100% of the current context window. Leave empty to skip. Unknown usage won’t trigger rotation.'
+      )
+    },
+    {
       key: 'contextTokens',
       label: t('bots.homeRotation.context', 'Context tokens'),
       type: 'number',

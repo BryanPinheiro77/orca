@@ -99,7 +99,7 @@ export async function tickBotHomeRotation(runtime: OrcaRuntimeService): Promise<
           )
         }
         let liveSessionId = expected
-        let summaryCursor: AgentJournalCursor | null = null
+        let rotationCursor: AgentJournalCursor | null = null
         let requested: HomeSummarySource | null = null
         let cachedReads = rotationReads.get(candidate)
         if (!cachedReads) {
@@ -110,7 +110,7 @@ export async function tickBotHomeRotation(runtime: OrcaRuntimeService): Promise<
         const chats = runtimeBotChats(runtime, {
           admit: allowed,
           liveSessionId: () => liveSessionId,
-          summaryCursor: () => summaryCursor
+          rotationCursor: () => rotationCursor
         })
         await chats.resetWhen(candidate.id, expected, async () => {
           const resolved = resolveLineageRunningSession(
@@ -130,16 +130,18 @@ export async function tickBotHomeRotation(runtime: OrcaRuntimeService): Promise<
             return false
           }
           const reads = await host.journalReads(liveSessionId)
-          if (
-            !(await cached.reason(
-              liveSessionId,
-              policy,
-              resolved.record.createdAt,
-              reads,
-              Date.now()
-            ))
-          ) {
+          const reason = await cached.reason(
+            liveSessionId,
+            policy,
+            resolved.record.createdAt,
+            reads,
+            Date.now()
+          )
+          if (!reason) {
             return false
+          }
+          if (reason === 'context') {
+            rotationCursor = cached.measuredCursor
           }
           const work = await host.currentWork(liveSessionId)
           if (
@@ -155,6 +157,9 @@ export async function tickBotHomeRotation(runtime: OrcaRuntimeService): Promise<
             const queue = homeSummaryQueue(runtime)
             const prepared = queue.ready
             const cursor = await reads.cursor()
+            if (rotationCursor && !sameJournalCursor(rotationCursor, cursor)) {
+              return false
+            }
             if (
               prepared?.bot === candidate &&
               prepared.source.sessionId === liveSessionId &&
@@ -171,7 +176,7 @@ export async function tickBotHomeRotation(runtime: OrcaRuntimeService): Promise<
                 prepared.text,
                 current
               )
-              summaryCursor = prepared.source.cursor
+              rotationCursor = prepared.source.cursor
             } else {
               if (prepared?.bot === candidate) {
                 queue.ready = null
@@ -183,6 +188,9 @@ export async function tickBotHomeRotation(runtime: OrcaRuntimeService): Promise<
             }
           }
           if (policy.setting.saveOpenItems) {
+            if (rotationCursor && !sameJournalCursor(rotationCursor, await reads.cursor())) {
+              return false
+            }
             await checkpoint(runtime, candidate, resolved.lineage)
           }
           return allowed()
