@@ -32,137 +32,140 @@ export const closeReplacedBotChat = (runtime: OrcaRuntimeService, sessionId: str
     skipBotHandover: true
   })
 
-export async function handOverReplacedBotChatRuns(
-  runtime: OrcaRuntimeService,
-  bot: Bot,
-  replacedSessionId: string | null,
-  nextSessionId: string,
-  homeOf?: BotHomeOf
-): Promise<void> {
-  if (!replacedSessionId || replacedSessionId === nextSessionId) {
-    return
-  }
-  // Before the handover's notice can start the next chat's first turn.
-  await claimReplacedChatItemUploads(runtime.botItems, bot.id, replacedSessionId, nextSessionId)
-  const chatTitle =
-    readAgentSessionRecordStore()?.getRecord(replacedSessionId)?.conversationName ?? null
-  const carried = isBotHandoverSuppressed(bot.id)
-    ? null
-    : await carryOpenBotRequests(runtime, bot.id, replacedSessionId, nextSessionId)
-  const replacedIds = isOrcaSessionId(replacedSessionId)
-    ? [...new Set([canonicalOrcaSessionId(replacedSessionId), replacedSessionId])]
-    : []
-  const preHandoverDb = runtime.getExistingOrchestrationDb
-    ? runtime.getExistingOrchestrationDb()
-    : runtime.getOrchestrationDb()
-  const candidateRunIds = preHandoverDb
-    ? [
-        ...new Set(
-          replacedIds.flatMap((orcaSessionId) =>
-            preHandoverDb.runs
-              .runsBoundToCoordinator({ orcaSessionId, paneKey: null, terminalHandle: null })
-              .map((run) => run.id)
-          )
-        )
-      ]
-    : []
-  const { handedOver, notified } = await handOverBotChatToHome(runtime, bot, {
-    sessionIds: [replacedSessionId],
-    chatId: replacedSessionId,
-    chatTitle,
-    reason: 'replaced',
-    targetSessionId: nextSessionId,
-    ...(homeOf ? { homeOf } : {}),
-    ...(carried ? { readRequests: carried.read } : {})
-  })
-  if (handedOver && candidateRunIds.length > 0 && isOrcaSessionId(nextSessionId)) {
-    const db = runtime.getExistingOrchestrationDb
+/** Manual and automatic replacements use the same handover and cleanup, in that order. */
+export class BotChatReplacement {
+  constructor(private readonly runtime: OrcaRuntimeService) {}
+
+  readonly handOverRuns = async (
+    bot: Bot,
+    homeOf: BotHomeOf | undefined,
+    replacedSessionId: string | null,
+    nextSessionId: string
+  ): Promise<void> => {
+    const { runtime } = this
+    if (!replacedSessionId || replacedSessionId === nextSessionId) {
+      return
+    }
+    // Before the handover's notice can start the next chat's first turn.
+    await claimReplacedChatItemUploads(runtime.botItems, bot.id, replacedSessionId, nextSessionId)
+    const chatTitle =
+      readAgentSessionRecordStore()?.getRecord(replacedSessionId)?.conversationName ?? null
+    const carried = isBotHandoverSuppressed(bot.id)
+      ? null
+      : await carryOpenBotRequests(runtime, bot.id, replacedSessionId, nextSessionId)
+    const replacedIds = isOrcaSessionId(replacedSessionId)
+      ? [...new Set([canonicalOrcaSessionId(replacedSessionId), replacedSessionId])]
+      : []
+    const preHandoverDb = runtime.getExistingOrchestrationDb
       ? runtime.getExistingOrchestrationDb()
       : runtime.getOrchestrationDb()
-    if (db) {
-      const resolveRoot = createCanonicalOrcaSessionResolver(readAgentSessionRecordStore())
-      const next = resolveRoot(nextSessionId)
-      const movedRunIds = candidateRunIds.filter((runId) => {
-        const run = db.runs.getRun(runId)
-        return run !== undefined && currentRunCoordinatorOrcaSessionId(run) === next
-      })
-      const replacedSet = new Set<string>(replacedIds)
-      const belongsToReplaced = (sessionId: string): boolean =>
-        replacedSet.has(sessionId) ||
-        (isOrcaSessionId(sessionId) && replacedSet.has(resolveRoot(sessionId)))
-      const matchedSessions = new Set<string>()
-      const heldMailboxes = movedRunIds
-        .map((runId) => `run:${runId}`)
-        .filter((mailbox) => {
-          const matched = db.structuredMailSends
-            .getStructuredMailSends(mailbox)
-            .filter((row) => belongsToReplaced(row.session_id))
-          for (const row of matched) {
-            matchedSessions.add(row.session_id)
-          }
-          return matched.length > 0
+    const candidateRunIds = preHandoverDb
+      ? [
+          ...new Set(
+            replacedIds.flatMap((orcaSessionId) =>
+              preHandoverDb.runs
+                .runsBoundToCoordinator({ orcaSessionId, paneKey: null, terminalHandle: null })
+                .map((run) => run.id)
+            )
+          )
+        ]
+      : []
+    const { handedOver, notified } = await handOverBotChatToHome(runtime, bot, {
+      sessionIds: [replacedSessionId],
+      chatId: replacedSessionId,
+      chatTitle,
+      reason: 'replaced',
+      targetSessionId: nextSessionId,
+      ...(homeOf ? { homeOf } : {}),
+      ...(carried ? { readRequests: carried.read } : {})
+    })
+    if (handedOver && candidateRunIds.length > 0 && isOrcaSessionId(nextSessionId)) {
+      const db = runtime.getExistingOrchestrationDb
+        ? runtime.getExistingOrchestrationDb()
+        : runtime.getOrchestrationDb()
+      if (db) {
+        const resolveRoot = createCanonicalOrcaSessionResolver(readAgentSessionRecordStore())
+        const next = resolveRoot(nextSessionId)
+        const movedRunIds = candidateRunIds.filter((runId) => {
+          const run = db.runs.getRun(runId)
+          return run !== undefined && currentRunCoordinatorOrcaSessionId(run) === next
         })
-      if (heldMailboxes.length > 0 && runtime.structuredSessionMail) {
-        const nextTaker = mailTakerKey(sessionMailTaker(nextSessionId))
-        const replacedTakers = [
-          ...new Set([
-            mailTakerKey(sessionMailTaker(replacedSessionId)),
-            ...replacedIds.map((id) => `session:${id}`),
-            ...[...matchedSessions].map((id) => `session:${id}`)
-          ])
-        ].filter((taker) => taker !== nextTaker)
-        try {
-          await runtime.structuredSessionMail.settleMoved(heldMailboxes)
-        } catch (error) {
-          console.warn("[bots] could not settle the replaced Home Chat's Run cards", error)
+        const replacedSet = new Set<string>(replacedIds)
+        const belongsToReplaced = (sessionId: string): boolean =>
+          replacedSet.has(sessionId) ||
+          (isOrcaSessionId(sessionId) && replacedSet.has(resolveRoot(sessionId)))
+        const matchedSessions = new Set<string>()
+        const heldMailboxes = movedRunIds
+          .map((runId) => `run:${runId}`)
+          .filter((mailbox) => {
+            const matched = db.structuredMailSends
+              .getStructuredMailSends(mailbox)
+              .filter((row) => belongsToReplaced(row.session_id))
+            for (const row of matched) {
+              matchedSessions.add(row.session_id)
+            }
+            return matched.length > 0
+          })
+        if (heldMailboxes.length > 0 && runtime.structuredSessionMail) {
+          const nextTaker = mailTakerKey(sessionMailTaker(nextSessionId))
+          const replacedTakers = [
+            ...new Set([
+              mailTakerKey(sessionMailTaker(replacedSessionId)),
+              ...replacedIds.map((id) => `session:${id}`),
+              ...[...matchedSessions].map((id) => `session:${id}`)
+            ])
+          ].filter((taker) => taker !== nextTaker)
+          try {
+            await runtime.structuredSessionMail.settleMoved(heldMailboxes)
+          } catch (error) {
+            console.warn("[bots] could not settle the replaced Home Chat's Run cards", error)
+          }
+          try {
+            db.questions.reopenRunQuestions(movedRunIds, replacedTakers)
+          } catch (error) {
+            console.warn("[bots] could not reopen the replaced Home Chat's Run questions", error)
+          }
         }
-        try {
-          db.questions.reopenRunQuestions(movedRunIds, replacedTakers)
-        } catch (error) {
-          console.warn("[bots] could not reopen the replaced Home Chat's Run questions", error)
-        }
-      }
-      for (const runId of movedRunIds) {
-        const mailbox = `run:${runId}`
-        if (db.inbox.getUndeliveredUnreadMessages(mailbox, ['question'], { limit: 1 }).length > 0) {
-          runtime.notifyMessageArrived?.(mailbox, 'question')
+        for (const runId of movedRunIds) {
+          const mailbox = `run:${runId}`
+          if (
+            db.inbox.getUndeliveredUnreadMessages(mailbox, ['question'], { limit: 1 }).length > 0
+          ) {
+            runtime.notifyMessageArrived?.(mailbox, 'question')
+          }
         }
       }
     }
-  }
-  if (carried) {
-    deliverCarriedRequests(runtime, carried, notified)
-  }
-  // After a handover no Run is bound here; if handover returned early, retire as before.
-  retireChatRuns(runtime, replacedSessionId)
-  if (homeOf) {
-    try {
-      const runs = googleSetupRuns()
-      await runs.load()
-      // A failed decision rolls back to the saved run, whose cards still belong in the new Home.
-      await runs.load(bot.id).catch(() => undefined)
-      const setup = runs.get(bot.id)
-      if (setup?.home && sameBotHome(setup.home, homeOf)) {
-        restoreGoogleSetupCard(nextSessionId, setup)
+    if (carried) {
+      deliverCarriedRequests(runtime, carried, notified)
+    }
+    // After a handover no Run is bound here; if handover returned early, retire as before.
+    retireChatRuns(runtime, replacedSessionId)
+    if (homeOf) {
+      try {
+        const runs = googleSetupRuns()
+        await runs.load()
+        // A failed decision rolls back to the saved run, whose cards still belong in the new Home.
+        await runs.load(bot.id).catch(() => undefined)
+        const setup = runs.get(bot.id)
+        if (setup?.home && sameBotHome(setup.home, homeOf)) {
+          restoreGoogleSetupCard(nextSessionId, setup)
+        }
+      } catch (error) {
+        console.warn('[bots] failed to restore Google setup in the new Home', error)
       }
-    } catch (error) {
-      console.warn('[bots] failed to restore Google setup in the new Home', error)
     }
   }
-}
 
-/** `/new` and an agent change alike, after the handover carried the open requests: any still here (not
- *  moved, or given back because the new Home could not be handed or told of it) ends, telling its sender. */
-export async function dropReplacedChatMail(
-  runtime: OrcaRuntimeService,
-  botId: string,
-  replaced: string | null
-): Promise<void> {
-  if (replaced) {
-    // Loaded here: the request outcomes reach bot groups, which open Chats through this module.
-    const { dropUnreadBotRequests } =
-      await import('../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
-    await dropUnreadBotRequests(runtime, botId, 'new-chat', replaced)
+  /** `/new` and an agent change alike, after the handover carried the open requests: any still here (not
+   *  moved, or given back because the new Home could not be handed or told of it) ends, telling its sender. */
+  readonly dropReplacedChatMail = async (bot: Bot, replaced: string | null): Promise<void> => {
+    if (replaced) {
+      // Loaded here: the request outcomes reach bot groups, which open Chats through this module.
+      const { dropUnreadBotRequests } =
+        await import('../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
+      await dropUnreadBotRequests(this.runtime, bot.id, 'new-chat', replaced)
+    }
   }
 }
 

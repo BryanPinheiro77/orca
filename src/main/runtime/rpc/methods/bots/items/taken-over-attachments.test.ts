@@ -8,7 +8,7 @@ import { testOrcaSessionId } from '../../../../../../shared/agent-session/identi
 import { agentSessionConversationView } from '../../../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { makeTestBot } from '../../../../../bots/core/bot.test-fixture'
-import { handOverReplacedBotChatRuns } from '../../../../../bots/chats/bot-chat-replacement'
+import { BotChatReplacement } from '../../../../../bots/chats/bot-chat-replacement'
 import { botItemCommentAttachmentBody } from '../../../../../bots/items/bot-item-comment-attachment-body'
 import {
   botItemViewsFromRows,
@@ -232,7 +232,7 @@ it("claims a closed side chat's item files for Home Chat", async () => {
 
 it("claims a replaced chat's item files for the chat that takes its place", async () => {
   const { uploads } = await itemWithFiles('Keep the PR green')
-  await handOverReplacedBotChatRuns(runtime, MAKER, SIDE, HOME)
+  await new BotChatReplacement(runtime).handOverRuns(MAKER, undefined, SIDE, HOME)
   expect(claims(HOME)).toEqual(uploads)
 })
 

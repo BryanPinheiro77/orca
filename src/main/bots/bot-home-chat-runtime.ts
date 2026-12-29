@@ -10,8 +10,7 @@ import { showBotSessionTab, syncBotSessionTabSnapshot } from './chats/bot-sessio
 import { structuredSessionCloseSettled } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import {
   closeReplacedBotChat,
-  dropReplacedChatMail,
-  handOverReplacedBotChatRuns,
+  BotChatReplacement,
   isBotSessionThreadLinked
 } from './chats/bot-chat-replacement'
 
@@ -24,6 +23,7 @@ export function runtimeBotChats(
   }
 ) {
   let awaitedHost: Awaited<ReturnType<typeof requireStructuredHost>> | null = null
+  const replacement = new BotChatReplacement(runtime)
   return botChatSessions({
     bots: automatic
       ? {
@@ -99,9 +99,8 @@ export function runtimeBotChats(
       return { stopped: structuredSessionCloseSettled(live) }
     },
     holdQuestions: (sessionId) => runtime.holdQuestionSession?.(sessionId) ?? (() => {}),
-    handOverRuns: (bot, of, replaced, next) =>
-      handOverReplacedBotChatRuns(runtime, bot, automatic?.liveSessionId() ?? replaced, next, of),
-    dropUnreadMail: (bot, replaced) => dropReplacedChatMail(runtime, bot.id, replaced),
+    handOverRuns: replacement.handOverRuns,
+    dropUnreadMail: replacement.dropReplacedChatMail,
     isThreadLinked: (sessionId) => isBotSessionThreadLinked(runtime, sessionId),
     homeOfChat: (bot, sessionId) => botHomeOfChat(runtime, bot, sessionId)
   })

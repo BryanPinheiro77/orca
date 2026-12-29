@@ -11,8 +11,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
 import { StructuredSessionMail } from '../../runtime/orchestration/mailbox/routing/structured-session-mail'
 import { OrchestrationStructuredMailboxPointerDelivery } from '../../runtime/orchestration/mailbox/structured-pointer/structured-mailbox-pointer-delivery'
-import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
-import { handOverReplacedBotChatRuns } from '../chats/bot-chat-replacement'
+import { BotChatReplacement } from '../chats/bot-chat-replacement'
 
 const OLD_HOME = testOrcaSessionId('7b0c4c55-1f7e-4c55-9d43-1b1a8c3c1301')
 const NEW_HOME = testOrcaSessionId('7b0c4c55-1f7e-4c55-9d43-1b1a8c3c1302')
@@ -143,8 +142,9 @@ function request(id: string, to: OrcaSessionId, purpose: 'handoff' | 'question')
 async function replaceHome(next: OrcaSessionId): Promise<void> {
   const replaced = home
   home = next
-  await handOverReplacedBotChatRuns(runtime, bot, replaced, next)
-  await dropUnreadBotRequests(runtime, bot.id, 'new-chat', replaced)
+  const replacement = new BotChatReplacement(runtime)
+  await replacement.handOverRuns(bot, undefined, replaced, next)
+  await replacement.dropReplacedChatMail(bot, replaced)
 }
 
 const mailTo = (sessionId: OrcaSessionId) =>

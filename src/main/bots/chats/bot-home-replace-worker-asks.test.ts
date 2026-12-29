@@ -21,7 +21,7 @@ import { OrchestrationStructuredMailboxPointerDelivery } from '../../runtime/orc
 import { workerAskNotices } from '../../runtime/rpc/methods/orchestration/messaging/worker-ask-notices'
 import { makeTestBot } from '../core/bot.test-fixture'
 import { botHomeLifecycle } from '../workspaces/bot-home-lifecycle'
-import { handOverReplacedBotChatRuns } from './bot-chat-replacement'
+import { BotChatReplacement } from './bot-chat-replacement'
 import type { BotChatHost } from './bot-chat-session'
 
 const OLD_HOME = testOrcaSessionId('7b0c4c55-1f7e-4c55-9d43-1b1a8c3c8401')
@@ -215,8 +215,7 @@ function setup() {
       return { stopped: true, reason: 'evict' }
     },
     holdQuestions: (sessionId) => holds.hold(`session:${sessionId}`),
-    handOverRuns: (saved, of, replaced, next) =>
-      handOverReplacedBotChatRuns(runtime, saved, replaced, next, of),
+    handOverRuns: new BotChatReplacement(runtime).handOverRuns,
     dropUnreadMail: async () => {},
     moveRunChat: async () => {}
   })
